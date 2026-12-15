@@ -38,6 +38,7 @@ export interface WriteReportOptions {
   maskFromEnv?: boolean;
   embedFonts?: boolean;
   editorLinks?: boolean;
+  editor?: string;
   expandFailedSteps?: boolean;
 }
 
@@ -119,6 +120,7 @@ export async function writeReport(tests: TestData[], run: RunInfo, options: Writ
       links: Object.fromEntries(Object.entries(options.links ?? {}).map(([k, v]) => [k.toLowerCase(), typeof v === 'string' ? v : (v as { url: string }).url])),
       customCss: options.customCss ?? '',
       editorLinks: options.editorLinks ?? !process.env.CI,
+      ...(options.editor ? { editor: String(options.editor) } : {}),
       expandFailedSteps: options.expandFailedSteps ?? true,
     },
   } as ReportData;

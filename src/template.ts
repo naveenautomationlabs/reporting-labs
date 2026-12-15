@@ -862,6 +862,8 @@ const dimValues = d => { const vals=[...new Set(data.tests.map(t=>t.meta[d]).fil
 const rank = t => { const p=(t.meta.priority||'').toUpperCase(), sv=(t.meta.severity||'').toLowerCase(); const po=data.options.dimensionOrder.priority.indexOf(p), so=data.options.dimensionOrder.severity.map(x=>x.toLowerCase()).indexOf(sv); return (po===-1?9:po)*10+(so===-1?9:so); };
 const params = new URLSearchParams(location.hash.slice(1));
 if(params.get('t')) { state.selected = params.get('t'); state.view='tests'; }
+// a link to a test this run does not have (an old #t= kept by a refresh after a re-run): open the first interesting one
+if(state.selected && !data.tests.some(t=>t.id===state.selected)) state.selected = null;
 if(params.get('view')) state.view = params.get('view');
 
 try{ const p=localStorage.getItem('rl-palette'); if(p) document.documentElement.setAttribute('data-palette',p); const th=localStorage.getItem('rl-theme'); if(th) document.documentElement.setAttribute('data-theme',th); }catch(e){}
@@ -1440,8 +1442,8 @@ function whyView(x){
 function errorWhere(e){
   if(!e.location) return null;
   const l=e.location, txt=l.file+':'+l.line+(l.column?':'+l.column:'');
-  const href=vscodeHref(l.file, l.line, l.column);
-  return h('div',{class:'errloc'}, 'at ', href? h('a',{href,title:'Open in VS Code'},txt) : h('span',{},txt));
+  const href=editorHref(l.file, l.line, l.column);
+  return h('div',{class:'errloc'}, 'at ', href? h('a',{href,title:'Open in '+editorName()},txt) : h('span',{},txt));
 }
 function errorBody(e){
   const msg=e.message||'';
@@ -1487,14 +1489,23 @@ function heatmap(){
       return h('td',{class:cls,style:c.f?'--a:'+(0.25+ratio*0.75)+';color:'+(ratio>=0.5?'#fff':'var(--fail)'):'',title:c.ts.length+' tests · '+c.f+' failed · '+c.k+' flaky'}, h('button',{onclick:()=>{ state.dims[d]=v; state.project=p; state.status='all'; refresh(); showView('tests'); }}, c.f? h('b',{},c.f+' ✕') : c.k? h('b',{},c.k+' ~') : '✓', h('small',{},'/'+c.ts.length))); }))))),
     h('div',{class:'legend-inline'}, h('span',{style:'--c:var(--pass-bg)'},'all passed'), h('span',{style:'--c:var(--flaky-bg)'},'flaky'), h('span',{style:'--c:var(--fail)'},'failed, darker = higher share'), h('span',{style:'--c:transparent;margin-left:auto'},'click a cell to filter')));
 }
-function vscodeHref(file, line, column){
+/* "Open in ..." links: VS Code by default; options.editor picks another editor, or is a link with {file}, {relFile},
+   {line} and {column} in it. */
+function editorNames(){ return {vscode:'VS Code',cursor:'Cursor',idea:'IntelliJ IDEA',pycharm:'PyCharm',webstorm:'WebStorm'}; }  // a function: the first render runs before a const here is set
+function editorKind(){ const e=String(data.options.editor||'vscode').trim(); return e.includes('{')? e : (editorNames()[e.toLowerCase()]? e.toLowerCase() : 'vscode'); }
+function editorName(){ return editorNames()[editorKind()]||'your editor'; }
+function editorHref(file, line, column){
   if(data.options.editorLinks===false||!data.rootDir||!file) return null;
   const root=String(data.rootDir).replace(/\\/g,'/').replace(/\/$/,''); const abs=/^([a-zA-Z]:\/|\/)/.test(file)? file : root+'/'+file;
-  return 'vscode://file'+(abs.startsWith('/')?'':'/')+abs+(line?':'+line+(column?':'+column:''):'');
+  const ed=editorKind();
+  if(ed==='vscode'||ed==='cursor') return ed+'://file'+(abs.startsWith('/')?'':'/')+abs+(line?':'+line+(column?':'+column:''):'');
+  if(editorNames()[ed]) return ed+'://open?file='+encodeURI(abs).replace(/[?&#]/g,encodeURIComponent)+(line?'&line='+line:'');
+  const rel=abs.startsWith(root+'/')? abs.slice(root.length+1) : String(file).replace(/\\/g,'/');
+  return ed.replace(/\{file\}/g,encodeURI(abs)).replace(/\{relFile\}/g,encodeURI(rel)).replace(/\{line\}/g,String(line||1)).replace(/\{column\}/g,String(column||1));
 }
 function editorLink(t){
-  const href=vscodeHref(t.file, t.line, t.column); if(!href) return null;
-  return h('a',{class:'btn',href,title:'Open '+t.file+':'+t.line+' in VS Code'},'Open in VS Code');
+  const href=editorHref(t.file, t.line, t.column); if(!href) return null;
+  return h('a',{class:'btn',href,title:'Open '+t.file+':'+t.line+' in '+editorName()},'Open in '+editorName());
 }
 function hero(){
   const s=data.stats, failed=s.failed+s.timedOut+s.interrupted, ran=s.total-s.skipped, total=s.total||1;

@@ -102,6 +102,10 @@ export interface ReportingLabsOptions {
   env?: Record<string, string>;
   /** Show an "Open in VS Code" link on every test (vscode://file/...). Default: true locally, false when the CI env var is set. */
   editorLinks?: boolean;
+  /** Which editor the "Open in" links open: 'vscode' (default), 'cursor', 'idea' (IntelliJ IDEA), 'pycharm', 'webstorm',
+   *  or your own link with {file} (absolute path), {relFile} (path from the project root), {line} and {column},
+   *  e.g. 'jetbrains://idea/navigate/reference?project=shop&path={relFile}:{line}'. */
+  editor?: 'vscode' | 'cursor' | 'idea' | 'pycharm' | 'webstorm' | (string & {});
   /** Open the steps that lead to a failure when a failed test is opened (default true). false: every step with sub-steps starts collapsed, also on failures. */
   expandFailedSteps?: boolean;
   /** Style Given/When/Then steps as Gherkin and label describe blocks as Features/Scenarios. Default: auto-detect */
@@ -307,6 +311,7 @@ export interface ReportData {
     links: Record<string, string>;
     customCss: string;
     editorLinks: boolean;
+    editor?: string;
     expandFailedSteps?: boolean;
   };
 }

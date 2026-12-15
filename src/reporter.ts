@@ -61,7 +61,7 @@ export default class ReportingLabsReporter implements Reporter {
     // stage without anyone touching it. The config value applies when no variable is set.
     // Runtime overrides, highest precedence: REPORTING_LABS_METADATA_<KEY> sets a header chip
     // (REPORTING_LABS_METADATA_ENV=qa, REPORTING_LABS_METADATA_RELEASE=2.3) and REPORTING_LABS_TITLE /
-    // _THEME / _PALETTE / _ACCENT / _LOGO the matching option, so a pipeline can label a run without
+    // _THEME / _PALETTE / _ACCENT / _LOGO / _EDITOR the matching option, so a pipeline can label a run without
     // touching the config. Same contract as the Java reporter's REPORTING_LABS_* variables.
     const metadata = { ...(options.metadata ?? {}) };
     for (const [k, v] of Object.entries(process.env)) {
@@ -75,7 +75,7 @@ export default class ReportingLabsReporter implements Reporter {
     const scalar = (name: string, current: string | undefined) => { const v = process.env['REPORTING_LABS_' + name]; return v && v.trim() ? v.trim() : current; };
     this.options = { ...options, metadata,
       title: scalar('TITLE', options.title), theme: scalar('THEME', options.theme) as any, palette: scalar('PALETTE', options.palette) as any,
-      accent: scalar('ACCENT', options.accent), logo: scalar('LOGO', options.logo),
+      accent: scalar('ACCENT', options.accent), logo: scalar('LOGO', options.logo), editor: scalar('EDITOR', options.editor),
       // one folder per shard when several run at once in the same checkout (Jenkins parallel, `&` in a shell)
       outputFolder: scalar('OUTPUT_FOLDER', options.outputFolder) };
     this.masker = makeMasker(options.maskKeys ?? [], { knownValues: options.maskValues ?? [], fromEnv: options.maskFromEnv !== false });
@@ -227,6 +227,7 @@ export default class ReportingLabsReporter implements Reporter {
         links: this.linkUrls(),
         customCss: this.options.customCss ?? '',
         editorLinks: this.options.editorLinks ?? !process.env.CI,
+        ...(this.options.editor ? { editor: String(this.options.editor) } : {}),
         expandFailedSteps: this.options.expandFailedSteps ?? true,
       },
     };
