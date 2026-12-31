@@ -41,6 +41,24 @@ export async function reportingLabsComplete(options: ReportingLabsCompleteOption
   if (startTime === Number.MAX_SAFE_INTEGER) startTime = Date.now();
   if (!endTime) endTime = Date.now();
 
+  // A test UID can be reused by multiple WDIO workers. Reserve the original IDs before
+  // adding suffixes so existing links and tests with an already-suffixed ID still work.
+  const usedIds = new Set(tests.map(t => t.id));
+  const nextSuffix = new Map<string, number>();
+  for (const t of tests) {
+    const id = t.id;
+    let suffix = nextSuffix.get(id);
+    if (suffix === undefined) {
+      nextSuffix.set(id, 2);
+      continue;
+    }
+    let uniqueId = `${id}-${suffix}`;
+    while (usedIds.has(uniqueId)) uniqueId = `${id}-${++suffix}`;
+    t.id = uniqueId;
+    usedIds.add(uniqueId);
+    nextSuffix.set(id, suffix + 1);
+  }
+
   // WDIO runs specs: each test's re-run target is its spec file, run with the config this run used
   const conf = wdioConfigArg(process.argv);
   for (const t of tests) if (conf && t.file && !t.rerun) t.rerun = [shellArg(t.file)];
